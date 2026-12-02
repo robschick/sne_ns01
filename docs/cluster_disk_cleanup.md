@@ -49,14 +49,14 @@ du -h --max-depth=2 $G/sne_ns01 2>/dev/null | sort -h | tail -n 25
 ```
 
 If `ncdu` exists it lets you browse interactively, which is faster for this
-step:
+step. Use `-r` (read-only) so a stray `d` keypress can't delete anything:
 
 ```sh
 module avail ncdu
 ```
 
 ```sh
-ncdu $G
+ncdu -r $G
 ```
 
 ## Step 4: Largest individual files (with dates)
@@ -92,11 +92,17 @@ find $G -type f \( -name '*.7mo*' -o -name '*.MIXED*' -o -name '*7mo-aug*' -o -n
 find $G -type f -name '*LGCPSE*' -printf '%s\t%TY-%Tm-%Td\t%p\n' 2>/dev/null | sort -k3 | numfmt --to=iec --field=1
 ```
 
-**c. Slurm logs, core dumps and R temp files.** Each one is small, but they add
-up in number:
+**c. Slurm logs, core dumps and R output files.** Each one is small, but they
+add up in number:
 
 ```sh
-find $G -type f \( -name 'slurm-*.out' -o -name 'core.*' -o -name '*.Rout' -o -name 'Rtmp*' \) -printf '%s\n' 2>/dev/null | awk '{s+=$1; n++} END {printf "%d files, %.1f GiB\n", n, s/2^30}'
+find $G -type f \( -name 'slurm-*.out' -o -name 'core.*' -o -name '*.Rout' \) -printf '%s\n' 2>/dev/null | awk '{s+=$1; n++} END {printf "%d files, %.1f GiB\n", n, s/2^30}'
+```
+
+R temp directories (`Rtmp*`) are directories, not files, so list them separately:
+
+```sh
+find $G -type d -name 'Rtmp*' -prune -exec du -sh {} + 2>/dev/null | sort -h | tail -n 20
 ```
 
 **d. Package and environment caches** (renv, conda, pip). These can be
@@ -140,12 +146,24 @@ read it back first:
 nano ~/to_delete.txt
 ```
 
-```sh
-cat ~/to_delete.txt | xargs -d '\n' du -ch | tail -n 1
-```
+Total size of the list (one `du` call, so the total covers every line; an
+empty list reports 0):
 
 ```sh
-cat ~/to_delete.txt | xargs -d '\n' rm -v
+tr '\n' '\0' < ~/to_delete.txt | du -ch --files0-from=- | tail -n 1
+```
+
+Delete the files (`-r` makes xargs do nothing if the list is empty):
+
+```sh
+xargs -r -d '\n' rm -v < ~/to_delete.txt
+```
+
+`rm -v` removes files only. Put directories such as `Rtmp*` in a separate
+`~/to_delete_dirs.txt` and remove them recursively after reading that list:
+
+```sh
+xargs -r -d '\n' rm -rv < ~/to_delete_dirs.txt
 ```
 
 Check the result (the banner updates at the next login):
