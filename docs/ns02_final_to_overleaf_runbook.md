@@ -157,3 +157,27 @@ The dispersion table (if used) is `fig/combined.final/qq_dispersion.tex`.
 ## Still open (not blocking)
 
 - Part B (200k NS02) runs stage 4 only if a reviewer asks.
+
+## Outcome (2026-12-02)
+
+Two premises above turned out wrong:
+
+- The local `num/ns02/ns02LGCPSEnum.RData` was **already the 150k** stage-4
+  output: the num job finished Nov 3 at 10:19, and the pulled cluster file is
+  byte-identical (md5 `a769754c…`). So `13_branchShare.R`, `16_sameConversation.R`
+  and the talk notes (commit 78039f2) were already final, and steps 2–3 for
+  `num/` were a no-op.
+- The cluster's `fig/ns02.100k/` is **not** the Sep 100k run: its tables are
+  stamped Aug 22, with −2logL 109,753 (vs 96,212 now) and total 36,478. Sep 100k
+  NS02 summaries were never rendered. The 100k baseline used instead is the
+  provisional NS02 column of `fig/talk/param_figs_stats.tex` at commit 3906239.
+
+NS02, 100k (burn 50k) → 150k (burn 100k): α 0.294 → 0.297; η 0.494 → 0.531;
+answers per call 0.596 → 0.559; half-life 1.40 → 1.31 min; exp δ 1.60 → 1.68;
+noise −0.796 → −0.766; SST −1.39 → −1.37. Covariates are stable. The
+self-excitation balance moved by about one HPD half-width, in the direction the
+drift check showed.
+
+The combined tables match the per-buoy outputs (COX01 `fig/cox01/`, the clean
+Aug fit; NS01 `fig/ns01.150k/`). Paper-ordered LaTeX:
+`fig/combined.final/paper_table2_coeffs.tex` and `paper_table3_counts.tex`.
