@@ -12,9 +12,12 @@ their final fits:
 What was already on the laptop when this runbook was written:
 
 - `out/anim/ns02_params.rds` is the **150k** export (`meta$n_iter` 150000,
-  `meta$burn` 100000). A6 is done, so scripts 14, 15, 17, 18 and 19 (which
-  read only `out/anim/*_params.rds`) were already built from the final fits on
-  Nov 3–6.
+  `meta$burn` 100000). A6 is done. `out/anim/ns01_anim.rds` and
+  `ns02_anim.rds` (Nov 3, `meta$burn` 100000, which `load_fit.R` refuses on a
+  100k chain) are also from the 150k fits: their α and η equal the 150k
+  params medians. So scripts 14, 15, 17, 18 and 19, which read only
+  `out/anim/*_params.rds` and `*_anim.rds`, were already built from the final
+  fits on Nov 3–6.
 - `num/ns02/ns02LGCPSEnum.RData` (Nov 3) and `lam/ns02/LGCPSE_lam.RData`
   (Sep 23) are the **Sep 100k** stage-4 outputs. So `13_branchShare.R` and
   `16_sameConversation.R`, which read `num/`, still show NS02 at 100k
@@ -153,6 +156,4 @@ The dispersion table (if used) is `fig/combined.final/qq_dispersion.tex`.
 
 ## Still open (not blocking)
 
-- `18_paramTable.R` bolds the NS01 2-month sine, whose full-chain HPD
-  (−0.30, 0.00) touches zero. Unbold it in the talk table.
 - Part B (200k NS02) runs stage 4 only if a reviewer asks.

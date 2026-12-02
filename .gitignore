@@ -13,3 +13,5 @@ rtct/
 .Rhistory
 out/
 rosm.cache/
+# roborev snapshots
+/.roborev/
