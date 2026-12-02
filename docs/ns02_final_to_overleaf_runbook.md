@@ -102,25 +102,44 @@ in the paper.
 
 ## 6. Overleaf (to do)
 
-Paper-ordered LaTeX (COX01, NS01, NS02), built from `fig/combined.final/`:
-`fig/combined.final/paper_table2_coeffs.tex` and
-`fig/combined.final/paper_table3_counts.tex`. To rebuild them:
+The paper tables are built by `05d_paperTables.R` in the paper's column order
+(COX01, NS01, NS02). To rebuild them:
 
 ```bash
 Rscript 05d_paperTables.R --dir=fig/combined.final
-``` The raw `combined_*.tex` and
-`QQband_allbuoys.pdf` are ordered NS01, NS02, COX01.
+```
 
-| paper item | source on the laptop | also change |
-|---|---|---|
-| **Table 2** (coefficients) | `paper_table2_coeffs.tex` | The δ row is **log δ** (stored value), labeled as such. For exp δ instead: 2.03 / 1.81 / 1.68 (talk tables). |
-| **Table 3** (expected calls) | `paper_table3_counts.tex` | COX01 answers 1,972 → 3,633 (32% → 60%); NS01 58%; NS02 56%. Update any prose that quotes these counts. |
-| **Fig 3a/b/c** (harmonics) | `fig/cox01/XB.pdf`, `fig/ns01.150k/XB.pdf`, `fig/ns02.150k/XB.pdf` | Not `XB_COX01.pdf` / `XB_NS02.pdf`: those are June. |
-| **Fig 4a/b/c** (total intensity) | `fig/cox01/LamTotalRug.pdf`, `fig/ns01.150k/LamTotalRug.pdf`, `fig/ns02.150k/LamTotalRug.pdf` | Give units in the caption: "calls per minute". The y-axis label is just "Total call intensity". |
-| **Fig 6** (RTC Q-Q) | `fig/combined.final/QQband_allbuoys.pdf` | Panels read NS01, NS02, COX01, so "(Figure 6a)" for COX01 in the text is wrong. Cut "since we did not include a 12- or 24-hour harmonic": all three fits now include the 1-day harmonic. Cut or soften the dawn sentence: gap ends sit at ~05:00 UTC all season (local midnight, so probably daily file rollover). |
-| **Fig 1 caption** | text only | "In (b), red circles represent the 3 SoundTrap deployments in Case Study **2**" (it says 1; the legend and Section 2.4 say 2). |
+The raw `combined_*.tex` and `QQband_allbuoys.pdf` are ordered NS01, NS02,
+COX01.
 
-The dispersion table (if used) is `fig/combined.final/qq_dispersion.tex`.
+- [ ] **1. Tables 2 and 3.** Paste `fig/combined.final/paper_table2_coeffs.tex`
+  (Table 2, coefficients) and `fig/combined.final/paper_table3_counts.tex`
+  (Table 3, expected calls). Each file is a bare `tabular`: paste it inside the
+  existing `table` environment, keeping the caption and label. Table 2's δ row
+  is **log δ** (the stored value) and is labeled that way; for exp δ instead,
+  use 2.03 / 1.81 / 1.68 (talk tables).
+- [ ] **2. Fig 3a/b/c (harmonics).** `fig/cox01/XB.pdf`,
+  `fig/ns01.150k/XB.pdf`, `fig/ns02.150k/XB.pdf`. Not `XB_COX01.pdf` /
+  `XB_NS02.pdf`: those are June.
+- [ ] **3. Fig 4a/b/c (total intensity).** `fig/cox01/LamTotalRug.pdf`,
+  `fig/ns01.150k/LamTotalRug.pdf`, `fig/ns02.150k/LamTotalRug.pdf`. Add units
+  to the caption ("calls per minute"); the y-axis label is just "Total call
+  intensity".
+- [ ] **4. Fig 6 (RTC Q-Q).** `fig/combined.final/QQband_allbuoys.pdf`. In the
+  text:
+  - Panels read NS01, NS02, COX01, so "(Figure 6a)" for COX01 is wrong.
+  - Cut "since we did not include a 12- or 24-hour harmonic": all three fits
+    now include the 1-day harmonic.
+  - Cut or soften the dawn sentence. Gap ends sit at ~05:00 UTC all season,
+    which is local midnight, so probably daily file rollover.
+
+  The dispersion table (if used) is `fig/combined.final/qq_dispersion.tex`.
+- [ ] **5. Fig 1 caption.** "In (b), red circles represent the 3 SoundTrap
+  deployments in Case Study **2**". It says 1; the legend and Section 2.4 say 2.
+- [ ] **6. Prose with old counts.** Search the text for numbers from the old
+  Table 3 and update them. COX01 answers 1,972 → 3,633 (32% → 60%), background
+  4,129 → 2,462. NS01 answers 7,966 → 7,484 (58%). NS02 answers 20,547 → 18,762
+  (56%).
 
 ## Still open (not blocking)
 
