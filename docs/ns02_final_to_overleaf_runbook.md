@@ -104,7 +104,11 @@ in the paper.
 
 Paper-ordered LaTeX (COX01, NS01, NS02), built from `fig/combined.final/`:
 `fig/combined.final/paper_table2_coeffs.tex` and
-`fig/combined.final/paper_table3_counts.tex`. The raw `combined_*.tex` and
+`fig/combined.final/paper_table3_counts.tex`. To rebuild them:
+
+```bash
+Rscript 05d_paperTables.R --dir=fig/combined.final
+``` The raw `combined_*.tex` and
 `QQband_allbuoys.pdf` are ordered NS01, NS02, COX01.
 
 | paper item | source on the laptop | also change |
