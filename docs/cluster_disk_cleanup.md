@@ -1,0 +1,160 @@
+# Cluster disk cleanup: `/hpc/group/schicklab`
+
+Login banner said `955GiB (93%) used of 1.0TiB`. This runbook finds what is big
+and builds a list of candidates to delete. **Nothing here deletes anything until
+Step 6**, and Step 6 works only from a list you have read.
+
+Run these on a **compute node** (`srun --pty bash`), not the login node: `du`
+and `find` over 1 TB take a while and get killed on login nodes.
+
+Paths used below:
+- `G=/hpc/group/schicklab` is the group space with the quota.
+- `$G/sne_dev` is the code repo plus derived outputs (`loglik/ lam/ num/ rtct/`).
+- `$G/sne_ns01/fit/<buoy>/` is the **archive mirror of the fits**.
+- `/work/rss10/sne_ns01/` is scratch. It doesn't count against this quota, it
+  isn't backed up, and it gets purged. **Don't delete an `/hpc` fit because
+  `/work` "also has it".**
+
+---
+
+## Step 1: Set the variable
+
+```sh
+G=/hpc/group/schicklab
+```
+
+## Step 2: Top-level breakdown (who or what is using the space)
+
+```sh
+du -h --max-depth=1 $G 2>/dev/null | sort -h | tail -n 20
+```
+
+Check who owns each top-level directory. Other lab members' space isn't yours
+to clean, so ask them.
+
+```sh
+ls -l $G
+```
+
+## Step 3: Drill into the biggest directory (repeat as needed)
+
+Replace `sne_dev` with whichever directory Step 2 shows on top.
+
+```sh
+du -h --max-depth=2 $G/sne_dev 2>/dev/null | sort -h | tail -n 25
+```
+
+```sh
+du -h --max-depth=2 $G/sne_ns01 2>/dev/null | sort -h | tail -n 25
+```
+
+If `ncdu` exists it lets you browse interactively, which is faster for this
+step:
+
+```sh
+module avail ncdu
+```
+
+```sh
+ncdu $G
+```
+
+## Step 4: Largest individual files (with dates)
+
+All files over 2 GB, biggest last, written to a list in your home directory:
+
+```sh
+find $G -type f -size +2G -printf '%s\t%TY-%Tm-%Td\t%u\t%p\n' 2>/dev/null | sort -n | numfmt --to=iec --field=1 > ~/big_files.tsv
+```
+
+```sh
+tail -n 40 ~/big_files.tsv
+```
+
+The total the list covers, to see how much of the 955 GiB is "a few huge files":
+
+```sh
+find $G -type f -size +2G -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {printf "%.1f GiB\n", s/2^30}'
+```
+
+## Step 5: Look for the usual suspects
+
+**a. Window-suffixed backups and superseded fits.** These are the most likely
+large wins:
+
+```sh
+find $G -type f \( -name '*.7mo*' -o -name '*.MIXED*' -o -name '*7mo-aug*' -o -name '*.bak' -o -name '*.old' \) -printf '%s\t%TY-%Tm-%Td\t%p\n' 2>/dev/null | sort -n | numfmt --to=iec --field=1
+```
+
+**b. Every fit object, to spot duplicates and old vintages:**
+
+```sh
+find $G -type f -name '*LGCPSE*' -printf '%s\t%TY-%Tm-%Td\t%p\n' 2>/dev/null | sort -k3 | numfmt --to=iec --field=1
+```
+
+**c. Slurm logs, core dumps and R temp files.** Each one is small, but they add
+up in number:
+
+```sh
+find $G -type f \( -name 'slurm-*.out' -o -name 'core.*' -o -name '*.Rout' -o -name 'Rtmp*' \) -printf '%s\n' 2>/dev/null | awk '{s+=$1; n++} END {printf "%d files, %.1f GiB\n", n, s/2^30}'
+```
+
+**d. Package and environment caches** (renv, conda, pip). These can be
+rebuilt:
+
+```sh
+find $G -maxdepth 4 -type d \( -name renv -o -name .conda -o -name conda -o -name .cache -o -name envs \) -exec du -sh {} + 2>/dev/null | sort -h
+```
+
+**e. Git repo bloat:**
+
+```sh
+du -sh $G/sne_dev/.git
+```
+
+## Step 6: Decide, then delete from a reviewed list
+
+What to keep and what's probably safe, based on project history:
+
+| Category | Verdict |
+|---|---|
+| `*LGCPSE.7mo-aug.RData` (the mistaken Aug–Sep 7-month refits) | **Strong candidate.** 5-month is primary. Copy them off-cluster first if you want them as replicates. |
+| `.7mo` / `.7mo-spline` / `.MIXED` derived outputs (`loglik/ lam/ num/ rtct/`) | **Candidate.** The 5-vs-7 comparison figures are already rendered. Exception: keep the 7-month `loglik/` if you still want the burn-in traceplots. |
+| Final 150k NS01/NS02 fits and the clean COX01 fit | **Keep.** The paper depends on them. |
+| The June (corrupted) COX01 fit | **Keep for now.** Table 3 / Fig 3a still use it until the paper is switched to the clean fit. |
+| 100k NS01/NS02 fits, if the 150k resume wrote a separate file | **Candidate** once the 150k results are in the paper. |
+| Slurm logs, core dumps, `Rtmp*` | **Safe.** |
+| renv/conda caches | **Safe**, but they will rebuild on the next run. |
+
+To free space without losing anything, copy it to the laptop or an external
+drive, verify the copy, then delete. From the **laptop**:
+
+```sh
+rsync -avP --checksum dcc:/hpc/group/schicklab/sne_ns01/fit/ns01/ns01LGCPSE.7mo-aug.RData ~/archive/
+```
+
+To delete, write the paths you've decided on into a file, one per line, and
+read it back first:
+
+```sh
+nano ~/to_delete.txt
+```
+
+```sh
+cat ~/to_delete.txt | xargs -d '\n' du -ch | tail -n 1
+```
+
+```sh
+cat ~/to_delete.txt | xargs -d '\n' rm -v
+```
+
+Check the result (the banner updates at the next login):
+
+```sh
+du -sh $G
+```
+
+---
+
+`.RData` files are already gzip-compressed, so re-compressing them gains little.
+Moving files is what frees space.
