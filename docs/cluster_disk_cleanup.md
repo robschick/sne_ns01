@@ -146,6 +146,19 @@ read it back first:
 nano ~/to_delete.txt
 ```
 
+To exit nano, press Ctrl+X, then Y, then Enter. Then remove blank lines (nano
+often leaves one at the end, and `du` reports it as `invalid zero-length file name`):
+
+```sh
+sed -i '/^$/d' ~/to_delete.txt
+```
+
+```sh
+cat -A ~/to_delete.txt
+```
+
+Each line should end in `$`, and no line should be only `$`.
+
 Total size of the list (one `du` call, so the total covers every line; an
 empty list reports 0):
 
@@ -173,6 +186,10 @@ du -sh $G
 ```
 
 ---
+
+`du` reports disk usage, which on this filesystem is larger than the file sizes
+`find -printf '%s'` gives (5 fits listed as 68G took 83G). The quota counts disk
+usage, so trust the `du` totals.
 
 `.RData` files are already gzip-compressed, so re-compressing them gains little.
 Moving files is what frees space.
