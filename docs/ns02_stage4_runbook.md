@@ -178,7 +178,8 @@ rsync -av "rss10@dcc-login.oit.duke.edu:/hpc/group/schicklab/sne_dev/fig/combine
 ```
 
 Claude compares Table 3 against the 100k numbers before anything goes to
-Overleaf.
+Overleaf. **Continue in `docs/ns02_final_to_overleaf_runbook.md`**: it also
+pulls `num/ns02` (needed by `13_branchShare.R`) and `fig/ns02.100k`.
 
 ---
 
