@@ -16,14 +16,17 @@
 # cross-correlation is too weak (r < 0.05) to test for a clock offset.
 # Caveat: noise has no missing minutes, so rates assume continuous recording.
 #
-# Usage:   Rscript 07b_dielCheck.R [out.pdf]   # default fig/combined.final/diel_check.pdf
+# Usage:   Rscript 07b_dielCheck.R                         # writes fig/combined.final/diel_check.pdf
+#          Rscript 07b_dielCheck.R --dir=fig/combined     # writes <dir>/diel_check.pdf
 # =============================================================================
 
 suppressPackageStartupMessages({ library(tidyverse); library(patchwork) })
 std <- as.POSIXct('2021-10-01 00:00:00', tz = 'UTC')
 buoys <- c(cox01 = 'COX01', ns01 = 'NS01', ns02 = 'NS02')
-args <- commandArgs(trailingOnly = TRUE)
-out  <- if (length(args)) args[1] else "fig/combined.final/diel_check.pdf"
+arg <- grep('^--dir=', commandArgs(trailingOnly = TRUE), value = TRUE)
+dir <- if (length(arg)) sub('^--dir=', '', arg[1]) else 'fig/combined.final'
+dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+out <- file.path(dir, 'diel_check.pdf')
 
 ev <- list(); eff <- list()
 for (b in names(buoys)) {
