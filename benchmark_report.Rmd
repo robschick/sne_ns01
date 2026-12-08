@@ -27,11 +27,27 @@ fig_dir <- "fig/ns01/benchmark"
 timing   <- read.csv(file.path(fig_dir, "timing_summary.csv"))
 diag     <- read.csv(file.path(fig_dir, "convergence_diagnostics.csv"))
 post     <- read.csv(file.path(fig_dir, "posterior_summary.csv"))
+
+# Answers per call (alpha/eta, per draw) is added by src/benchmark_answers_per_call.R
+# (or a current src/benchmark_summary.R). The narrative below depends on it.
+if (!"answers_per_call" %in% post$parameter)
+  stop("posterior_summary.csv has no answers_per_call rows: run src/benchmark_answers_per_call.R")
+
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+rng <- function(x, d = 2) paste0(fmt(min(x), d), "--", fmt(max(x), d))
+pv  <- function(par, r, s, col = "mean") post[post$parameter == par & post$rho == r & post$sback == s, col]
+ci  <- function(par, r, s) paste0(fmt(pv(par, r, s)), " (", fmt(pv(par, r, s, "lb95")), "--", fmt(pv(par, r, s, "ub95")), ")")
+apc <- post[post$parameter == "answers_per_call", ]
+n_iter    <- unique(diag$total_iters)
+post_burn <- unique(diag$post_burn_n)
+ess_of    <- function(par) diag$ess[diag$parameter == par]
 ```
 
 # Overview
 
-This report summarizes a benchmarking experiment on the LGCP + self-exciting (Hawkes) point process model applied to NS01 whale call data (Oct 2021 -- Apr 2022, ~22,800 events over ~211 days). The goal is to characterize the tradeoff between GP grid resolution and computational cost, and to determine whether coarse grid resolution causes unmodeled background temporal variation to leak into the self-exciting component --- inflating the branching ratio ($\alpha$) and creating a false appearance of social communication.
+This report summarizes a benchmarking experiment on the LGCP + self-exciting (Hawkes) point process model applied to NS01 whale call data (Oct 2021 -- Apr 2022, ~22,800 events over ~211 days). The goal is to characterize the tradeoff between GP grid resolution and computational cost, and to determine whether coarse grid resolution causes unmodeled background temporal variation to leak into the self-exciting component --- inflating the self-exciting share (answers per call, $\alpha/\eta$) and creating a false appearance of social communication.
+
+The benchmark used the 7-month data window that was current at the time. The production fits now use the 5-month window (Oct 1, 2021 -- Mar 1, 2022).
 
 ## Experiment design
 
@@ -60,8 +76,8 @@ kable(grid, booktabs = TRUE, caption = "Experiment grid. Effective range = $3\\r
 
 ## Two-phase protocol
 
-- **Phase 1** (1,000 iterations): Run locally on a laptop to characterize per-iteration cost and project feasibility within 3- and 5-day wall-clock budgets on the cluster.
-- **Phase 2** (100,000 iterations requested): Full MCMC chain for posterior comparison. Jobs were submitted to the Duke Compute Cluster via SLURM array. All 8 jobs were cancelled at the 5-day wall-clock limit, yielding 58,000--80,000 iterations depending on the combo.
+- **Phase 1** (1,000 iterations): characterize per-iteration cost and project feasibility within 3- and 5-day wall-clock budgets.
+- **Phase 2**: full MCMC chain for posterior comparison. All 8 chains ran to `r fmt(n_iter, 0)` iterations.
 
 
 # Phase 1: Computational cost
@@ -75,7 +91,7 @@ timing_tab$iters_per_hour  <- round(timing_tab$iters_per_hour)
 names(timing_tab) <- c("Combo", "rho", "sback", "Knots (m)",
                         "sec/iter", "Cov matrix (sec)", "Iters/hr")
 kable(timing_tab, booktabs = TRUE,
-      caption = "Phase 1 timing (1,000 iterations on laptop).") %>%
+      caption = "Phase 1 timing (1,000 iterations).") %>%
   kable_styling(latex_options = "hold_position")
 ```
 
@@ -83,26 +99,25 @@ kable(timing_tab, booktabs = TRUE,
 knitr::include_graphics(file.path(fig_dir, "timing_comparison.pdf"))
 ```
 
-```{r budget-plot, fig.cap="Projected iterations within time budgets based on Phase 1 laptop timing. These projections assumed the laptop per-iteration rate would hold on the cluster; actual cluster throughput was approximately 5x slower due to GPU-class node assignment (see Phase 2 results). The dashed red line marks the 150k iteration target.", fig.height=3.5}
+```{r budget-plot, fig.cap="Projected iterations within time budgets based on Phase 1 timing. The dashed red line marks the 150k iteration target.", fig.height=3.5}
 knitr::include_graphics(file.path(fig_dir, "budget_feasibility.pdf"))
 ```
 
 **Key observations:**
 
-- The covariance matrix setup cost scales as $O(m^3)$: 7,442 sec (~2 hrs) for 20k knots vs. 6 sec for 1,690 knots. This is a one-time cost per chain.
-- Per-iteration cost on the laptop ranges from 5.7 to 7.1 sec/iter, projecting that all combos could reach 150k iterations within a 3-day wall-clock budget.
-- Actual cluster throughput was approximately 5$\times$ slower due to GPU-class node assignment (CPU-only code running on nodes with slower CPUs). As a result, Phase 2 achieved only 58,000--80,000 iterations before hitting the 5-day SLURM wall-clock limit.
+- The covariance matrix setup cost grows roughly as $O(m^3)$: `r fmt(max(timing$time_cov_matrix), 0)` sec for `r fmt(max(timing$m), 0)` knots vs. `r fmt(min(timing$time_cov_matrix), 1)` sec for `r fmt(min(timing$m), 0)` knots. This is a one-time cost per chain.
+- Per-iteration cost ranges from `r rng(timing$time_per_iter, 1)` sec/iter (`r fmt(min(timing$iters_per_hour), 0)`--`r fmt(max(timing$iters_per_hour), 0)` iterations per hour), so it depends far less on grid size than the setup cost does.
 
 
 # Phase 2: Convergence diagnostics
 
 ## Trace plots
 
-```{r trace-plots, fig.cap="Trace plots for alpha, delta, and eta across all 8 configurations. Alpha converges quickly and mixes well. Delta exhibits high autocorrelation across all combos. Eta is intermediate.", fig.height=3.5}
+```{r trace-plots, fig.cap="Trace plots for alpha, delta, and eta across all 8 configurations. Alpha and delta settle early. Eta keeps drifting upward for much of the chain in several configurations.", fig.height=3.5}
 knitr::include_graphics(file.path(fig_dir, "trace_plots.pdf"))
 ```
 
-All three parameters settle within the first 15--20k iterations, so the $\frac{1}{3}$ burn-in (discarding the first 19k--27k samples) is adequate. However, the mixing quality varies dramatically by parameter.
+The burn-in discards the first third of each chain (`r fmt(n_iter - post_burn, 0)` iterations), leaving `r fmt(post_burn, 0)` draws. $\alpha$ and $\delta$ settle within the first few thousand iterations. **$\eta$ does not:** it keeps drifting upward well past the burn-in in combos 1, 2, 7 and 8 ($\rho = 60$ at sback 30 and 60; $\rho = 30$ at sback 60 and 90). Because answers per call is $\alpha/\eta$, this drift carries straight into the quantity the leakage analysis depends on (see below).
 
 ## Effective sample size and Geweke diagnostics
 
@@ -139,15 +154,15 @@ knitr::include_graphics(file.path(fig_dir, "ess_comparison.pdf"))
 
 **Summary by parameter:**
 
-| Parameter | ESS range | Mixing | Interpretation |
-|-----------|-----------|--------|----------------|
-| $\alpha$ (branching ratio) | 320--568 | Good | Adequate for inference |
-| $\delta$ (log GP variance) | 18--113 | Very poor | High autocorrelation; ~1 independent sample per 1,000 iterations |
-| $\eta$ (triggering decay) | 28--345 | Moderate | Below target for most combos |
+| Parameter | ESS range | Draws per independent sample |
+|-----------|-----------|------------------------------|
+| $\alpha$ (height of the triggering kernel) | `r fmt(min(ess_of("alpha")), 0)`--`r fmt(max(ess_of("alpha")), 0)` | `r fmt(post_burn / max(ess_of("alpha")), 0)`--`r fmt(post_burn / min(ess_of("alpha")), 0)` |
+| $\delta$ (log GP variance) | `r fmt(min(ess_of("delta")), 0)`--`r fmt(max(ess_of("delta")), 0)` | `r fmt(post_burn / max(ess_of("delta")), 0)`--`r fmt(post_burn / min(ess_of("delta")), 0)` |
+| $\eta$ (triggering decay rate) | `r fmt(min(ess_of("eta")), 0)`--`r fmt(max(ess_of("eta")), 0)` | `r fmt(post_burn / max(ess_of("eta")), 0)`--`r fmt(post_burn / min(ess_of("eta")), 0)` |
 
-The low ESS for $\delta$ is structural, not a chain-length issue. $\delta$ and the GP realization $\mathbf{W}$ are jointly sampled via single-site updates, creating strong posterior correlation. Achieving ESS $> 400$ for $\delta$ would require ~600k total iterations ($\approx$ 40 days per combo at the observed rate). This mixing limitation is worth noting in the methods paper as a known feature of GP models with Metropolis-Hastings samplers.
+The low ESS for $\delta$ is structural, not a chain-length issue. $\delta$ and the GP realization $\mathbf{W}$ are jointly sampled via single-site updates, creating strong posterior correlation. Reaching ESS $> 400$ for $\delta$ would take chains roughly `r fmt(400 / max(ess_of("delta")), 0)`--`r fmt(400 / min(ess_of("delta")), 0)` times longer. This mixing limitation is worth noting in the methods paper as a known feature of GP models with Metropolis-Hastings samplers.
 
-The Geweke $p$-values are near zero for most combos, reflecting the slow mixing rather than non-convergence --- the trace plots confirm the chains have reached stationarity.
+The Geweke test rejects ($p < 0.05$) for `r sum(diag$geweke_p < 0.05)` of `r nrow(diag)` parameter--combo pairs, including $\eta$ in `r sum(diag$geweke_p[diag$parameter == "eta"] < 0.05)` of 8 combos. For $\alpha$ and $\delta$ this mostly reflects slow mixing. For $\eta$ the trace plots show genuine drift, so the chains have not fully converged in $\eta$.
 
 
 # Phase 2: Posterior comparison
@@ -155,8 +170,10 @@ The Geweke $p$-values are near zero for most combos, reflecting the slow mixing 
 ## Key parameters across grid resolutions
 
 ```{r key-params-table}
-key <- post[post$parameter %in% c("alpha", "delta", "eta"),
+key <- post[post$parameter %in% c("alpha", "delta", "eta", "answers_per_call"),
             c("combo_id", "rho", "sback", "parameter", "mean", "median", "lb95", "ub95")]
+key <- key[order(key$combo_id, match(key$parameter, c("alpha", "delta", "eta", "answers_per_call"))), ]
+key$parameter[key$parameter == "answers_per_call"] <- "alpha/eta"
 key$mean   <- round(key$mean, 4)
 key$median <- round(key$median, 4)
 key$lb95   <- round(key$lb95, 4)
@@ -170,20 +187,16 @@ key_labels <- paste0("Combo ", key$combo_id,
 key_display <- key[, c("parameter", "mean", "median", "lb95", "ub95")]
 names(key_display) <- c("Param", "Mean", "Median", "95% LB", "95% UB")
 
-kable(key_display, booktabs = TRUE, row.names = FALSE,
-      caption = "Posterior summaries for key parameters (post burn-in).") %>%
-  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
-  pack_rows(key_labels[1], 1, 3) %>%
-  pack_rows(key_labels[4], 4, 6) %>%
-  pack_rows(key_labels[7], 7, 9) %>%
-  pack_rows(key_labels[10], 10, 12) %>%
-  pack_rows(key_labels[13], 13, 15) %>%
-  pack_rows(key_labels[16], 16, 18) %>%
-  pack_rows(key_labels[19], 19, 21) %>%
-  pack_rows(key_labels[22], 22, 24)
+k <- kable(key_display, booktabs = TRUE, row.names = FALSE,
+           caption = "Posterior summaries for key parameters (post burn-in). alpha/eta is answers per call, computed per draw.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9)
+for (st in which(!duplicated(key$combo_id))) {
+  k <- pack_rows(k, key_labels[st], st, st + sum(key$combo_id == key$combo_id[st]) - 1)
+}
+k
 ```
 
-```{r param-plot, fig.cap="Posterior means and HPD intervals for alpha, eta, and delta. Alpha is stable across sback for rho=60 (plateaus at sback=60). The rho=30 arm shows more sensitivity, with alpha increasing monotonically from sback=15 to sback=90.", fig.height=6}
+```{r param-plot, fig.cap="Posterior means and HPD intervals for alpha, eta, and delta. For rho=60, alpha is nearly flat from sback=30 on. For rho=30, alpha rises from sback=15 to sback=60, then levels off.", fig.height=6}
 knitr::include_graphics(file.path(fig_dir, "parameter_comparison.pdf"))
 ```
 
@@ -196,52 +209,49 @@ knitr::include_graphics(file.path(fig_dir, "covariate_comparison.pdf"))
 
 # Signal leakage analysis
 
-```{r leakage-plot, fig.cap="Alpha (branching ratio) vs. delta (log GP variance). Each point is one combo's posterior mean. Dotted paths connect combos within each rho arm, ordered from finest (bottom-left) to coarsest (top-right) sback.", fig.height=4.5}
+```{r leakage-plot, fig.cap="Alpha (height of the triggering kernel) vs. delta (log GP variance). Each point is one combo's posterior mean. Dotted paths connect combos within each rho arm, ordered from finest (bottom-left) to coarsest (top-right) sback.", fig.height=4.5}
 knitr::include_graphics(file.path(fig_dir, "signal_leakage.pdf"))
 ```
 
-```{r leakage-by-sback, fig.cap="The same estimates plotted against GP grid spacing (log2 scale). a) log delta; b) alpha. Colour gives the GP range rho. Points are posterior means and bars are 95\\% HPD intervals. Made by src/benchmark\\_leakage.R from posterior\\_summary.csv.", fig.height=3.2}
+```{r leakage-by-sback, fig.cap="Estimates plotted against GP grid spacing (log2 scale). a) log delta; b) alpha; c) answers per call (alpha/eta), the branching ratio. Colour gives the GP range rho. Points are posterior means and bars are 95\\% HPD intervals. Made by src/benchmark\\_leakage.R from posterior\\_summary.csv.", fig.height=3.2}
 knitr::include_graphics(file.path(fig_dir, "signal_leakage_by_sback.pdf"))
 ```
 
 ## Interpretation
 
-The signal leakage plot is the core diagnostic for the central hypothesis: *does coarse GP grid resolution cause unmodeled background variation to inflate the self-exciting component?*
+The leakage hypothesis is about the **self-exciting share**: how much of the clustering the model attributes to calls answering calls. In this model that share is **answers per call, $\alpha/\eta$**. The triggering kernel is $\alpha e^{-\eta t}$, so each call triggers $\alpha/\eta$ answers on average. This is the branching ratio. $\alpha$ alone is only the kernel's height, and earlier versions of this report mislabeled it as the branching ratio. $\eta$ changes with the grid as well, so $\alpha$ and $\alpha/\eta$ can move in opposite directions.
 
-**Both $\alpha$ and $\delta$ increase as the grid coarsens** (moving from bottom-left to top-right along each path). This reflects two complementary effects:
+**$\delta$ rises steadily as the grid coarsens** in both arms (log $\delta$ from `r fmt(min(post$mean[post$parameter == "delta"]))` to `r fmt(max(post$mean[post$parameter == "delta"]))`). A coarser GP with fewer knots needs higher marginal variance to fit the same data.
 
-1. **$\delta$ increases** because a coarser GP (fewer knots) needs higher marginal variance to fit the same data --- each knot must "work harder."
-2. **$\alpha$ increases** because fine-scale temporal structure that the GP can no longer resolve gets absorbed by the Hawkes triggering function --- this is the leakage.
+**$\alpha$ rises from `r fmt(pv("alpha", 30, 15))` to about `r fmt(pv("alpha", 60, 60))` by sback = 60, then levels off.** Most of that rise is in the $\rho = 30$ arm.
 
-**The effect is real but modest.** Across a 12$\times$ range of grid densities (sback = 15 to 180 min), $\alpha$ ranges from 0.186 to 0.226 --- a shift of $\sim$0.04 on a $[0, 1]$ parameter. The ecological interpretation (roughly 20\% of calls are triggered by preceding calls) does not change qualitatively.
+**Answers per call moves in opposite directions in the two arms:**
 
-**The two $\rho$ arms tell different stories:**
+- **$\rho = 60$:** it rises as the grid coarsens, from `r ci("answers_per_call", 60, 30)` at sback = 30 to `r ci("answers_per_call", 60, 180)` at sback = 180. The intervals at the two ends do not overlap. This is the leakage pattern the benchmark was designed to detect: variation the coarser GP can no longer resolve is attributed to excitation.
+- **$\rho = 30$:** it falls as the grid coarsens, from `r ci("answers_per_call", 30, 15)` at sback = 15 to `r ci("answers_per_call", 30, 60)` at sback = 60, and stays near there at sback = 90 (`r fmt(pv("answers_per_call", 30, 90))`). With the finest, shortest-range GP, $\delta$ is smallest, so the background is held smoothest and more of the clustering goes to excitation.
+- **The arms agree at sback = 60** (`r fmt(pv("answers_per_call", 30, 60))` vs. `r fmt(pv("answers_per_call", 60, 60))`) and differ most at the fine end: `r fmt(pv("answers_per_call", 30, 30))` vs. `r fmt(pv("answers_per_call", 60, 30))` at sback = 30.
 
-- **$\rho = 60$:** $\alpha$ plateaus at sback = 60 min ($\alpha \approx 0.225$). Refining the grid beyond this point has no effect --- the GP's effective range (180 min) is long enough that sback = 60 already provides $\geq 3$ knots per effective range.
-- **$\rho = 30$:** $\alpha$ increases monotonically from 0.186 (sback = 15) to 0.224 (sback = 90). The shorter effective range (90 min) makes the GP more sensitive to grid spacing.
+**Size of the effect.** Across all eight configurations, answers per call spans `r rng(apc$mean)`. So most calls are answers under every setting tested, not the roughly 20\% an earlier version of this report stated. But the share moves by up to `r fmt(max(apc$mean) - min(apc$mean))` with the choice of grid spacing and range. That is larger than any single configuration's 95\% interval width (`r rng(apc$ub95 - apc$lb95)`).
 
-**$\rho$ has a larger effect on $\alpha$ than sback.** At the same grid spacing (sback = 30), switching from $\rho = 30$ to $\rho = 60$ increases $\alpha$ by 0.019 (0.196 $\to$ 0.215). This is because a longer correlation range smooths over more fine-scale variation, leaving more residual structure for the Hawkes component to absorb. The choice of $\rho$ is a modeling decision about what temporal scale counts as "background" vs. "foreground."
+**Convergence caveat.** $\eta$ is still drifting upward in combos 1, 2, 7 and 8, and a rising $\eta$ lowers $\alpha/\eta$. The answers-per-call values for those combos are probably still falling, so differences smaller than about 0.05 between configurations should not be read as real. The production NS01 and NS02 fits show the same slow drift in $\eta$.
 
 
 # Recommendation
 
-Based on these results, **$\rho = 60$, sback = 60** is the recommended configuration for production runs:
+The production fits use **$\rho = 60$, sback = 20** (`src/config.R`). The benchmark supports that choice over the sback = 60 recommended in an earlier version of this report:
 
-1. **$\alpha$ has plateaued** --- going finer than sback = 60 does not change the posterior for the key excitation parameters.
-2. **Best convergence** --- this combo has the highest $\alpha$ ESS (568) and good $\eta$ ESS (212).
-3. **Computationally efficient** --- ~5,000 knots; moderate cov matrix cost (159 sec); ~545 iters/hr on DCC.
-4. **Ecologically interpretable** --- the effective range of 180 min (3 hrs) is a reasonable scale for background temporal variation in whale calling behavior.
+1. **Answers per call is flat at the fine end for $\rho = 60$.** A ninth chain at the production setting ($\rho = 60$, sback = 20; run outside the benchmark grid, so not in the tables above) gives 0.62 (95\% HPD 0.57--0.69), the same as sback = 30 (`r fmt(pv("answers_per_call", 60, 30))`). From sback = 60 on it rises. The earlier recommendation relied on $\alpha$, which plateaus at sback = 60; $\alpha/\eta$ does not.
+2. **The cost of the finer grid is mostly up front.** At $\rho = 60$, covariance setup is `r fmt(timing$time_cov_matrix[timing$rho == 60 & timing$sback == 30], 0)` sec at sback = 30 vs. `r fmt(timing$time_cov_matrix[timing$rho == 60 & timing$sback == 60], 0)` sec at sback = 60, while throughput per iteration is similar (`r fmt(timing$iters_per_hour[timing$rho == 60 & timing$sback == 30], 0)` vs. `r fmt(timing$iters_per_hour[timing$rho == 60 & timing$sback == 60], 0)` iterations per hour).
+3. **Ecologically interpretable.** The effective range of 180 min (3 hrs) is a reasonable scale for background temporal variation in whale calling behavior.
 
-For the methods paper, the more interesting discussion point is the sensitivity to $\rho$ rather than sback. The rho = 30 arm's lower $\alpha$ at fine grids raises the question: is the GP absorbing genuine social excitation, or is it correctly capturing background variation that the longer-range GP misses? This could be explored via simulation studies with known ground truth.
+For the methods paper, the more interesting point is the sensitivity to $\rho$ at fine grids. At sback = 30 the two ranges give `r fmt(pv("answers_per_call", 30, 30))` vs. `r fmt(pv("answers_per_call", 60, 30))` answers per call. Is the shorter-range GP failing to absorb background variation, or is the longer-range GP absorbing genuine answering? A simulation study with known ground truth could separate the two.
 
 # Appendix: Run details
 
 - **Buoy:** NS01
-- **Analysis window:** Oct 1, 2021 -- Apr 30, 2022 (~211 days)
+- **Analysis window:** Oct 1, 2021 -- Apr 30, 2022 (~211 days; the 7-month window current at the time, not the 5-month production window)
 - **Events:** 22,787 whale calls
-- **Platform:** Duke Compute Cluster (DCC), SLURM partition `common`, 128 GB RAM
-- **Node type:** `dcc-dhvimdcore-gpu-ferc` (GPU-class nodes; code is CPU-only)
-- **SLURM wall limit:** 5 days; all jobs cancelled at limit
-- **Iterations achieved:** 58,000--80,000 per combo (of 101,000 requested)
+- **Iterations:** `r fmt(n_iter, 0)` per combo
+- **Chains:** Phase 2 fits are kept on the laptop in `fit/ns01/benchmark/` (the cluster copies on `/work` were purged in Dec 2026). Answers per call was added from them by `src/benchmark_answers_per_call.R`.
 - **Burn-in:** First $\frac{1}{3}$ of samples discarded
 - **Harmonics:** daily (1,440 min), weekly (10,080 min), biweekly (20,160 min), monthly (43,200 min), bimonthly (86,400 min)
