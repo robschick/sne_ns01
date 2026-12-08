@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-When fitting an LGCP + self-exciting point process model to whale call data, the choice of GP grid resolution (`sback`) and range parameter (`rho`) directly affects both computational cost and ecological inference. If the GP background rate is too coarse, it cannot capture rapid temporal variation in calling behavior (e.g., diel patterns), and that unmodeled variation leaks into the self-exciting component — inflating the branching ratio `alpha` and creating the appearance of social excitation that may be a model artifact. Conversely, an overly fine GP can absorb genuine excitation signal into the background, masking real communication.
+When fitting an LGCP + self-exciting point process model to whale call data, the choice of GP grid resolution (`sback`) and range parameter (`rho`) directly affects both computational cost and ecological inference. If the GP background rate is too coarse, it cannot capture rapid temporal variation in calling behavior (e.g., diel patterns), and that unmodeled variation leaks into the self-exciting component — inflating the branching ratio (answers per call, `alpha/eta`; the kernel is `alpha * exp(-eta * t)`) and creating the appearance of social excitation that may be a model artifact. Conversely, an overly fine GP can absorb genuine excitation signal into the background, masking real communication.
 
 Previous runs on a full year of data (~36,000 calls) took weeks on a cluster, which is infeasible for practical use. The current 6-month dataset (~half the calls) is more tractable, but the relationship between grid resolution, computational time, and parameter recovery is unknown. This is a methods paper, so characterizing these tradeoffs — and establishing what is feasible on a laptop vs. a cluster — is central to the contribution.
 
@@ -45,7 +45,7 @@ All runs share the same harmonic structure (daily, weekly, biweekly, monthly, bi
 5. As a researcher, I want structured output directories (e.g., `fit/benchmark/rho60_sback120/`), so that results from different configurations are organized and easy to compare.
 6. As a researcher, I want diagnostic plots of the harmonic design matrix at each `sback` resolution, so that I can visually verify where the daily cycle degrades due to insufficient grid resolution.
 7. As a researcher, I want a summary script that loads results from all configurations and produces comparison tables and plots, so that I can assess the tradeoff between computational cost and parameter recovery.
-8. As a researcher, I want to see how posterior `alpha` (branching ratio) changes across grid resolutions, so that I can identify where unmodeled background variation leaks into the excitation component.
+8. As a researcher, I want to see how posterior answers per call (`alpha/eta`, the branching ratio) changes across grid resolutions, so that I can identify where unmodeled background variation leaks into the excitation component.
 9. As a researcher, I want to see how posterior `delta` (GP variance) changes across grid resolutions, so that I can understand how much flexibility the GP is given at each resolution.
 10. As a researcher, I want to see how posterior `eta` (decay rate) and `beta` (harmonic coefficients) change across resolutions, so that I have a complete picture of parameter sensitivity.
 11. As a researcher, I want the benchmarking script to support a laptop mode with temporal subsets (e.g., 1 month, 3 months), so that I can characterize what is feasible without a cluster.
