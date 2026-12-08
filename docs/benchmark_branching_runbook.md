@@ -14,6 +14,17 @@ rewritten from the new CSV.
 
 Run Steps 1–5 on the cluster and Steps 6–7 on the laptop.
 
+> **Dec 8, 2026: the cluster chains were purged, so this was done on the laptop instead.**
+> `fit/ns01/benchmark/` on the laptop still holds all 8 Phase 2 chains (45 GB).
+> `src/benchmark_answers_per_call.R` loads each one in its own R process and
+> appends the `answers_per_call` rows to `fig/ns01/benchmark/posterior_summary.csv`.
+> It checks each chain's α mean against the CSV first, and it takes about 4
+> minutes. Use the cluster steps below only if the benchmark is refit there.
+>
+> ```sh
+> Rscript src/benchmark_answers_per_call.R
+> ```
+
 ---
 
 ## Step 1: Check the chains still exist (login node)

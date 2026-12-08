@@ -168,6 +168,12 @@ Once Phase 2 jobs complete, pull results locally and run:
 Rscript src/benchmark_summary.R
 ```
 
+If `posterior_summary.csv` predates the `answers_per_call` rows and the chains are on the laptop, add them there:
+
+```bash
+Rscript src/benchmark_answers_per_call.R
+```
+
 Then make the leakage-by-grid-spacing figure. `benchmark_report.Rmd` needs it, and it reads only `posterior_summary.csv`, so it can run on the laptop:
 
 ```bash
