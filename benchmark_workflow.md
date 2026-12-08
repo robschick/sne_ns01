@@ -168,6 +168,12 @@ Once Phase 2 jobs complete, pull results locally and run:
 Rscript src/benchmark_summary.R
 ```
 
+Then make the leakage-by-grid-spacing figure. `benchmark_report.Rmd` needs it, and it reads only `posterior_summary.csv`, so it can run on the laptop:
+
+```bash
+Rscript src/benchmark_leakage.R
+```
+
 **All outputs** (in `fig/benchmark/`):
 
 | File | Description |
