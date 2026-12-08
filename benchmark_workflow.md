@@ -168,6 +168,12 @@ Once Phase 2 jobs complete, pull results locally and run:
 Rscript src/benchmark_summary.R
 ```
 
+Then make the leakage-by-grid-spacing figure. `benchmark_report.Rmd` needs it, and it reads only `posterior_summary.csv`, so it can run on the laptop:
+
+```bash
+Rscript src/benchmark_leakage.R
+```
+
 **All outputs** (in `fig/benchmark/`):
 
 | File | Description |
@@ -179,6 +185,7 @@ Rscript src/benchmark_summary.R
 | `parameter_comparison.pdf` | Forest plot: alpha, eta, delta across resolutions |
 | `covariate_comparison.pdf` | Forest plot: all beta coefficients |
 | `signal_leakage.pdf` | Alpha vs. delta scatterplot |
+| `signal_leakage_by_sback.pdf` | log delta and alpha vs. sback, coloured by rho (`src/benchmark_leakage.R`, runs on the laptop from `posterior_summary.csv`) |
 
 ---
 

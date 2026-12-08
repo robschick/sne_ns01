@@ -200,6 +200,10 @@ knitr::include_graphics(file.path(fig_dir, "covariate_comparison.pdf"))
 knitr::include_graphics(file.path(fig_dir, "signal_leakage.pdf"))
 ```
 
+```{r leakage-by-sback, fig.cap="The same estimates plotted against GP grid spacing (log2 scale). a) log delta; b) alpha. Colour gives the GP range rho. Points are posterior means and bars are 95\\% HPD intervals. Made by src/benchmark_leakage.R from posterior\\_summary.csv.", fig.height=3.2}
+knitr::include_graphics(file.path(fig_dir, "signal_leakage_by_sback.pdf"))
+```
+
 ## Interpretation
 
 The signal leakage plot is the core diagnostic for the central hypothesis: *does coarse GP grid resolution cause unmodeled background variation to inflate the self-exciting component?*
