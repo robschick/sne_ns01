@@ -185,7 +185,7 @@ Rscript src/benchmark_leakage.R
 | `parameter_comparison.pdf` | Forest plot: alpha, eta, delta across resolutions |
 | `covariate_comparison.pdf` | Forest plot: all beta coefficients |
 | `signal_leakage.pdf` | Alpha vs. delta scatterplot |
-| `signal_leakage_by_sback.pdf` | log delta and alpha vs. sback, coloured by rho (`src/benchmark_leakage.R`, runs on the laptop from `posterior_summary.csv`) |
+| `signal_leakage_by_sback.pdf` | log delta, alpha and answers per call (alpha/eta) vs. sback, coloured by rho (`src/benchmark_leakage.R`, runs on the laptop from `posterior_summary.csv`) |
 
 ---
 
