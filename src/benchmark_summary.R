@@ -214,6 +214,27 @@ for (i in 1:nrow(benchmark_grid)) {
       stringsAsFactors = FALSE
     )
   }
+
+  # Derived: expected answers per call (branching ratio). The triggering
+  # kernel is alpha * exp(-eta * t) (src/RcppFtns.cpp comph), so each call
+  # triggers alpha / eta answers on average. alpha alone is NOT the
+  # branching ratio. Computed per draw so the HPD interval is valid.
+  vals <- post_burn[, p_i + 2] / post_burn[, p_i + 3]
+  posterior_list[[length(posterior_list) + 1]] <- data.frame(
+    combo_id  = i,
+    rho       = row$rho,
+    sback     = row$sback,
+    label     = label,
+    parameter = "answers_per_call",
+    mean      = mean(vals),
+    median    = median(vals),
+    lb95      = lb95(vals),
+    ub95      = ub95(vals),
+    lb90      = lb90(vals),
+    ub90      = ub90(vals),
+    n_samples = nrow(post_burn),
+    stringsAsFactors = FALSE
+  )
 }
 
 if (length(posterior_list) == 0) {
@@ -441,7 +462,7 @@ p_leakage <- ggplot(df_leakage, aes(x = delta, y = alpha,
     title = "Signal leakage: excitation vs. GP variance",
     subtitle = "Movement along this path shows signal transfer between components",
     x = "delta (log GP variance) — posterior mean",
-    y = "alpha (branching ratio) — posterior mean",
+    y = "alpha (excitation scale; answers per call = alpha/eta) — posterior mean",
     colour = "GP range"
   ) +
   theme_bw() +
