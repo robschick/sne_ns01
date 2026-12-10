@@ -2,15 +2,23 @@
 
 This records every file copied from this repo into `robschick/hawkes-whale-calls` `case2_sne/`, its source path, and each edit made, plus the verification results. Spec: #61. Assembled from the per-ticket fragments in `extraction/` on `integration/case2-sne` at `66fcc67`.
 
-Before tagging v1.0, delete `extraction/` from the paper repo, but only after the #70 cluster run, which uses `extraction/66_parity.R` for the COX01 parity check. A copy of that script is kept here as `extraction_66_parity.R`.
+The per-ticket fragments and the parity script were removed from the paper repo after the #70 check; the parity script is kept here as `extraction_66_parity.R`.
+
+## Verification results
+
+- **Tables 2–3 (#70): PASSED 2026-12-10.** Cluster job 63631725 (R 4.1.1) ran the paper repo's `05_sumCombined.R` + `05d_paperTables.R` on the final fits (COX01 100k/75k burn-in, from `/hpc/group/schicklab/sne_ns01/fit/cox01`; NS01 and NS02 150k/100k burn-in, from `/work/rss10/sne_ns01/fit`), with `num/` and the model inputs from `sne_dev`. MD5s 2c70bae2aa05d64ea15876895f32547c (Table 2) and a68f3751f5055756eefee0ffa4c4a629 (Table 3) are byte-identical to the manuscript versions.
+- **OpenMP:** left in place. The Tables 2–3 check reads existing fits and never recompiles the sampler, so it can't test removing OpenMP.
+- **Data-stage parity:** NS01 and NS02 byte-identical (laptop). COX01 event times identical; z-scored noise/SST differ by at most 4.2e-13 because the legacy object was built on x86_64 (80-bit long double in `sd()`/`scale()`), confirmed by emulation on the laptop. The cluster rerun was skipped: `arrow` won't install on the cluster's R 4.1.1.
+- **Environment record:** filled in on the cluster on 2026-12-10 (hawkes-whale-calls PR #2). Every package was installed before the fits.
+- `extraction/` was deleted from the paper repo (hawkes-whale-calls PR #3); the parity script is kept here as `extraction_66_parity.R`.
 
 ## Open items
 
-- #70: verify Tables 2–3 on the cluster (expected MD5s in `case2_sne/docs/cluster_runbook.md`); decide on removing OpenMP; run the COX01 parity check; run `src/record_environment.R` to fill `docs/environment.md`.
 - Q-Q dispersion table (08_qqDispersion): keep only if the paper uses it.
 - Noise band and processing: still undocumented (TODO in the data dictionary and README).
 - Fig 5: the data version (5- vs 7-month) is to be confirmed against the 5-month rerun (week of 2026-12-14).
 - Ask the co-author for approval to redistribute the call and noise data (DATA_ACCESS.md).
+- Tag v1.0 at submission; mint the Zenodo DOI.
 
 ---
 
