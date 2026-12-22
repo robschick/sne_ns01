@@ -44,14 +44,14 @@ buoy_settings <- list(
   ),
   ns02 = list(
     call_file = "ns_02_all.rds",
-    noise_file = "ns02_rms_data.rds",
+    noise_file = "ns02_rms_data_corrected.rds",   # recorder calibration fixed, 00b_correctNoise.R
     sst_col = "NS02",
     deploy_time = "2021-03-10 17:29:00",
     burn = 100000   # 150k resume 2026-10: keep last 50k; answers/call still easing (0.564 -> 0.547, 03_driftCheck.R), noise/SST flat
   ),
   cox01 = list(
     call_file = "cox_01_all.rds",
-    noise_file = "cox01_rms_data.rds",
+    noise_file = "cox01_rms_data_corrected.rds",  # recorder calibration fixed, 00b_correctNoise.R
     sst_col = "COX01",
     deploy_time = "2021-02-26 21:03:00",
     burn = 75000   # clean-data refit 2026-08: keep last 25k of the 100k chain

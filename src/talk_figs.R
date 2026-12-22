@@ -34,7 +34,9 @@ read_anim   <- function(b) readRDS(sprintf('out/anim/%s_anim.rds', b))     # 10a
 # deployment-scaled RMS whose scale() attributes were not kept, so recover the
 # affine map RMS = a + b * noise_dep from the raw 1-min RMS file.
 db_calibration <- function(b) {
-  rms <- readRDS(sprintf('data/%s_rms_data.rds', b))
+  cfg <- new.env()                       # noise file per buoy lives in config.R
+  invisible(capture.output(sys.source('src/config.R', envir = cfg)))
+  rms <- readRDS(file.path('data', cfg$buoy_settings[[b]]$noise_file))
   e <- new.env(); load(sprintf('data/%s.RData', b), envir = e)
   j  <- match(e$noise$UTC, rms$UTC); ok <- !is.na(j)
   f  <- lm(rms$RMS[j[ok]] ~ as.vector(e$noise$noise)[ok])

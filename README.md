@@ -17,11 +17,16 @@ live in `src/RFtns.R`. Fit loading is factored through `src/load_fit.R`.
 
 ### Raw data files (`data/`, gitignored)
 
-| Buoy  | Call file          | Noise file              |
-|-------|--------------------|-------------------------|
-| NS01  | `ns_01_all.rds`    | `ns01_rms_data.rds`     |
-| NS02  | `ns_02_all.rds`    | `ns02_rms_data.rds`     |
-| COX01 | `cox_01_all.rds`   | `cox01_rms_data.rds`    |
+| Buoy  | Call file          | Noise file                     |
+|-------|--------------------|--------------------------------|
+| NS01  | `ns_01_all.rds`    | `ns01_rms_data.rds`            |
+| NS02  | `ns_02_all.rds`    | `ns02_rms_data_corrected.rds`  |
+| COX01 | `cox_01_all.rds`   | `cox01_rms_data_corrected.rds` |
+
+The `_corrected` files are made from `ns02_rms_data.rds` and
+`cox01_rms_data.rds` by `00b_correctNoise.R`, which fixes recorder-calibration
+offsets (up to 6 dB) and checks the result. NS01's file has a known 0.2 dB
+offset from 2022-02-07 on that is left as is.
 
 Plus, shared across buoys: `data/sst/2025-11-20_SNE_buoys_sst-data.csv`
 (one column per buoy).
